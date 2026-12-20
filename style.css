@@ -1,0 +1,34 @@
+:root{--bg:#141b23;--panel:#1b2530;--line:#2b3947;--text:#d5dde5;--muted:#8394a5;--hi:#f2b53a;--lo:#4a5c6e;--sel:#5fb4c2}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:16px;margin:0 6px 0 0}
+.group{display:flex;gap:6px;align-items:center}
+button,.file{font:inherit;color:var(--text);background:#223040;border:1px solid var(--line);border-radius:4px;padding:5px 10px;cursor:pointer;position:relative}
+button:hover,.file:hover{border-color:var(--muted)}
+button.on{background:var(--sel);color:#0d1a1e;border-color:var(--sel)}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+output{display:inline-block;min-width:34px;color:var(--muted)}
+main{flex:1;overflow:auto;padding:14px}
+#board{display:block;border:1px solid var(--line);max-width:none;touch-action:none;user-select:none}
+#board.armed{cursor:crosshair}
+.grid-line{fill:none;stroke:#1f2b37;stroke-width:1}
+.gate{cursor:grab}
+.body{fill:#202c39;stroke:#3a4b5c;stroke-width:1.5}
+.gate.sel .body{stroke:var(--sel);stroke-width:2.5}
+.label{fill:var(--text);font-size:15px;font-weight:600;text-anchor:middle;pointer-events:none}
+.pin{stroke:var(--bg);stroke-width:2}
+.pin-hit{fill:transparent;cursor:pointer}
+.pin.hi,.led.hi,.track.hi{fill:var(--hi)}
+.pin.lo,.led.lo,.track.lo{fill:var(--lo)}
+.led{stroke:#0e141a;stroke-width:2}
+.led.hi{filter:drop-shadow(0 0 8px var(--hi))}
+.knob{fill:#e8eef3}
+.wire{fill:none;stroke-linecap:round;pointer-events:none}
+.wire.hi{stroke:var(--hi);stroke-width:3}
+.wire.lo{stroke:var(--lo);stroke-width:2.5}
+.wire.pending{stroke:var(--sel);stroke-width:2;stroke-dasharray:6 5}
+.wire-hit{fill:none;stroke:transparent;stroke-width:12;cursor:pointer}
+footer{display:flex;justify-content:space-between;gap:16px;padding:6px 14px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted)}
