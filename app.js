@@ -24,6 +24,7 @@
   const say = (msg) => { $('status').textContent = msg; };
   const snap = (v, max) => Math.min(max, Math.max(0, Math.round(v / GRID) * GRID));
   const gateById = (id) => gates.find((g) => g.id === id);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
   // ---------- geometry ----------
   function pinLocal(g, kind, i = 0) {
@@ -35,6 +36,12 @@
     return { x: g.x + p.x, y: g.y + p.y };
   }
   function curve(a, b) {
+    if (a.x > b.x && Math.abs(a.y - b.y) < GH) {
+      const side = Math.min(a.y, b.y) >= GH + 12 ? -1 : 1;
+      const archY = (side < 0 ? Math.min(a.y, b.y) : Math.max(a.y, b.y)) + side * (GH / 2 + 30);
+      const outX = a.x + 48, inX = b.x - 48, midX = (a.x + b.x) / 2;
+      return `M${a.x} ${a.y}C${outX} ${a.y} ${outX} ${archY} ${midX} ${archY}C${inX} ${archY} ${inX} ${b.y} ${b.x} ${b.y}`;
+    }
     const dx = Math.max(40, Math.abs(b.x - a.x) / 2);
     return `M${a.x} ${a.y}C${a.x + dx} ${a.y} ${b.x - dx} ${b.y} ${b.x} ${b.y}`;
   }
@@ -60,6 +67,7 @@
     gates = gates.filter((g) => g.id !== id);
     if (selected === id) selected = null;
     if (pending === id) pending = null;
+    if (drag && drag.id === id) drag = null;
     return before - wires.length;
   }
 
@@ -120,7 +128,7 @@
     }
     for (const g of gates) s += gateMarkup(g);
     layer.innerHTML = s;
-    $('stats').textContent = `tick ${tickCount}, ${gates.length} gates, ${wires.length} wires`;
+    $('stats').textContent = `tick ${tickCount}, ${plural(gates.length, 'gate')}, ${plural(wires.length, 'wire')}`;
   }
 
   function gateMarkup(g) {
@@ -204,6 +212,7 @@
       if (Math.hypot(mouse.x - drag.sx, mouse.y - drag.sy) > 4) drag.moved = true;
       if (drag.moved) {
         const g = gateById(drag.id);
+        if (!g) { drag = null; return; }
         g.x = snap(mouse.x - drag.offX, BW - GW);
         g.y = snap(mouse.y - drag.offY, BH - GH);
         render();
@@ -216,7 +225,7 @@
   board.addEventListener('pointerup', () => {
     if (!drag) return;
     const g = gateById(drag.id);
-    if (!drag.moved && g.type === 'INPUT') g.on = !g.on;
+    if (g && !drag.moved && g.type === 'INPUT') g.on = !g.on;
     drag = null;
     save(); render();
   });
@@ -237,7 +246,7 @@
     const g = gateById(id);
     if (!g) return;
     const n = removeGate(id);
-    say(`Removed ${SPEC[g.type].name} and ${n} attached wire${n === 1 ? '' : 's'}.`);
+    say(`Removed ${SPEC[g.type].name} and ${plural(n, 'attached wire')}.`);
     save(); render();
   }
 
@@ -250,16 +259,20 @@
   // ---------- toolbar ----------
   function setArmed(type) {
     armed = type;
+    if (type) pending = null;
     board.classList.toggle('armed', !!type);
     document.querySelectorAll('#palette button').forEach((b) => b.classList.toggle('on', b.dataset.type === type));
-    if (type) say(`Click the board to place ${SPEC[type].name}.`);
+    if (type) {
+      say(`Click the board to place ${SPEC[type].name}.`);
+      render();
+    }
   }
   $('palette').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b) setArmed(armed === b.dataset.type ? null : b.dataset.type);
   });
   $('btn-delete').onclick = () => selected ? deleteGate(selected) : say('Select a gate first.');
-  $('btn-clear').onclick = () => { gates = []; wires = []; selected = pending = null; tickCount = 0; say('Board cleared.'); save(); render(); };
+  $('btn-clear').onclick = () => { gates = []; wires = []; selected = pending = drag = null; tickCount = 0; say('Board cleared.'); save(); render(); };
   $('btn-play').onclick = () => {
     running = !running;
     $('btn-play').textContent = running ? 'Pause' : 'Play';
@@ -299,7 +312,7 @@
     b.onclick = () => { build(PRESETS[b.dataset.preset]); say(PRESETS[b.dataset.preset].note); save(); render(); };
   });
   function build(def) {
-    gates = []; wires = []; seq = 1; tickCount = 0; selected = pending = null;
+    gates = []; wires = []; seq = 1; tickCount = 0; selected = pending = drag = null;
     const ids = def.gates.map(([type, x, y, on]) => { const g = addGate(type, x, y); g.on = !!on; return g.id; });
     def.wires.forEach(([a, b, pin]) => addWire(ids[a], ids[b], pin));
   }
@@ -323,6 +336,7 @@
     if (d.version !== 1) throw new Error('unsupported or missing circuit version');
     if (d.gates.length > 1000 || d.wires.length > 5000) throw new Error('circuit is too large');
     const allIds = new Set();
+    const gateMap = new Map();
     const drivenPins = new Set();
 
     for (const g of d.gates) {
@@ -330,9 +344,14 @@
       if (typeof g.id !== 'string' || !/^g[1-9]\d*$/.test(g.id) || allIds.has(g.id)) {
         throw new Error('missing, invalid, or duplicate gate id');
       }
+      const num = Number(g.id.slice(1));
+      if (!Number.isSafeInteger(num) || num >= Number.MAX_SAFE_INTEGER) {
+        throw new Error('gate id is out of safe range');
+      }
       if (!Number.isFinite(g.x) || !Number.isFinite(g.y)) throw new Error('gate ' + g.id + ' has no valid position');
       if (g.on !== undefined && typeof g.on !== 'boolean') throw new Error('gate ' + g.id + ' has an invalid input state');
       allIds.add(g.id);
+      gateMap.set(g.id, g);
     }
 
     for (const w of d.wires) {
@@ -340,8 +359,12 @@
           !/^w[1-9]\d*$/.test(w.id) || allIds.has(w.id)) {
         throw new Error('missing, invalid, or duplicate wire id');
       }
-      const src = d.gates.find((g) => g.id === w.from);
-      const dst = d.gates.find((g) => g.id === w.to);
+      const num = Number(w.id.slice(1));
+      if (!Number.isSafeInteger(num) || num >= Number.MAX_SAFE_INTEGER) {
+        throw new Error('wire id is out of safe range');
+      }
+      const src = gateMap.get(w.from);
+      const dst = gateMap.get(w.to);
       if (!src || !dst) throw new Error('wire ' + w.id + ' points at a missing gate');
       if (!SPEC[src.type].out || !Number.isInteger(w.pin) ||
           w.pin < 0 || w.pin >= SPEC[dst.type].ins) {
@@ -363,9 +386,9 @@
     wires = [];
     for (const w of d.wires) addWireRaw(w);
     // continue numbering after the highest id in the file so new parts never collide
-    const top = [...d.gates, ...d.wires].reduce((m, o) => Math.max(m, parseInt(String(o.id).replace(/\D/g, ''), 10) || 0), 0);
+    const top = [...d.gates, ...d.wires].reduce((m, o) => Math.max(m, Number(o.id.slice(1)) || 0), 0);
     seq = Math.max(top + 1, d.nextId || 1, 1);
-    selected = pending = null; tickCount = 0;
+    selected = pending = drag = null; tickCount = 0;
   }
   function addWireRaw(w) {
     wires = wires.filter((x) => !(x.to === w.to && x.pin === w.pin));

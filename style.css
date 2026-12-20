@@ -23,8 +23,9 @@ main{flex:1;overflow:auto;padding:14px}
 .pin-hit{fill:transparent;cursor:pointer}
 .pin.hi,.led.hi,.track.hi{fill:var(--hi)}
 .pin.lo,.led.lo,.track.lo{fill:var(--lo)}
-.led{stroke:#0e141a;stroke-width:2}
+.led{stroke:#0e141a;stroke-width:2;pointer-events:none}
 .led.hi{filter:drop-shadow(0 0 8px var(--hi))}
+.track,.knob{pointer-events:none}
 .knob{fill:#e8eef3}
 .wire{fill:none;stroke-linecap:round;pointer-events:none}
 .wire.hi{stroke:var(--hi);stroke-width:3}
